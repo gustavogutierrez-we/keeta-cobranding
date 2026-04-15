@@ -1,0 +1,86 @@
+@import url('https://fonts.googleapis.com/css2?family=Outfit:wght@300;400;500;600;700;800&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 60 18% 96%;
+    --foreground: 0 0% 10%;
+
+    --content-bg: 60 12% 96%;
+
+    --card: 0 0% 100%;
+    --card-foreground: 0 0% 10%;
+    --card-dark: 0 0% 9%;
+    --card-dark-foreground: 0 0% 100%;
+    --card-accent: 149 30% 92%;
+
+    --popover: 0 0% 100%;
+    --popover-foreground: 0 0% 10%;
+
+    --primary: 149 78% 50%;
+    --primary-foreground: 0 0% 100%;
+    --primary-dark: 149 60% 35%;
+
+    --secondary: 207 90% 54%;
+    --secondary-foreground: 0 0% 100%;
+
+    --muted: 60 6% 93%;
+    --muted-foreground: 0 0% 53%;
+
+    --accent: 45 96% 56%;
+    --accent-foreground: 0 0% 100%;
+
+    --destructive: 4 82% 56%;
+    --destructive-foreground: 0 0% 100%;
+
+    --border: 0 0% 90%;
+    --input: 0 0% 90%;
+    --ring: 149 78% 50%;
+
+    --radius: 0.75rem;
+
+    /* Sidebar — dark green-tinted */
+    --sidebar-bg: 149 40% 7%;
+    --sidebar-border: 149 25% 14%;
+    --sidebar-text: 149 10% 58%;
+    --sidebar-text-hover: 0 0% 96%;
+    --sidebar-section: 149 8% 48%;
+    --sidebar-active-bg: 149 25% 13%;
+    --sidebar-active-text: 149 70% 65%;
+    --sidebar-active-border: 149 78% 50%;
+
+    /* Player colors */
+    --player-ifood: 1 77% 55%;
+    --player-99food: 45 96% 58%;
+    --player-rappi: 33 100% 50%;
+    --player-keeta: 149 78% 50%;
+
+    /* Filter */
+    --filter-active: 0 0% 10%;
+    --filter-dark: 0 0% 10%;
+
+    /* Variation badges */
+    --badge-positive-bg: 149 40% 92%;
+    --badge-positive-text: 149 50% 30%;
+    --badge-negative-bg: 0 73% 95%;
+    --badge-negative-text: 0 69% 47%;
+    --badge-neutral-bg: 0 0% 94%;
+    --badge-neutral-text: 0 0% 46%;
+
+    /* Header line */
+    --header-line: 149 78% 50%;
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border;
+  }
+  body {
+    @apply bg-foreground text-foreground font-sans antialiased;
+    font-family: 'Outfit', sans-serif;
+  }
+}
