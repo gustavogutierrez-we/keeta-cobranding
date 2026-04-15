@@ -56,7 +56,13 @@ const deliveryBarColor = (pct: number) => {
   return "#ef4444";
 };
 
-/* ── Multi-select dropdown ── */
+/* ── Multi-select dropdown ──
+ * State convention:
+ *   selected = []                → "All" selected (default)
+ *   selected = ["__none__"]      → Explicitly nothing selected
+ *   selected = ["BRAND_A", ...]  → Specific brands selected
+ */
+const NONE_SENTINEL = "__none__";
 const MultiSelectDropdown = ({ label, options, selected, onChange, allLabel }: {
   label: string;
   options: string[];
@@ -65,16 +71,34 @@ const MultiSelectDropdown = ({ label, options, selected, onChange, allLabel }: {
   allLabel: string;
 }) => {
   const [open, setOpen] = useState(false);
-  const allSelected = selected.length === 0 || selected.length === options.length;
-  const displayText = allSelected
-    ? allLabel
-    : selected.length === 1
-      ? selected[0]
-      : `${selected.length} selected`;
+  const isNone = selected.length === 1 && selected[0] === NONE_SENTINEL;
+  const allSelected = !isNone && (selected.length === 0 || selected.length === options.length);
+  const realSelected = isNone ? [] : selected;
+  const displayText = isNone
+    ? "None"
+    : allSelected
+      ? allLabel
+      : realSelected.length === 1
+        ? realSelected[0]
+        : `${realSelected.length} selected`;
 
   const toggle = (v: string) => {
-    if (selected.includes(v)) onChange(selected.filter(s => s !== v));
-    else onChange([...selected, v]);
+    // Coming from "None" → start fresh with just this brand
+    if (isNone) { onChange([v]); return; }
+    // Coming from "All" → narrow to all brands EXCEPT the clicked one
+    if (allSelected && selected.length === 0) {
+      onChange(options.filter(o => o !== v));
+      return;
+    }
+    if (realSelected.includes(v)) {
+      const next = realSelected.filter(s => s !== v);
+      // Last brand removed → become "None" (explicit)
+      onChange(next.length === 0 ? [NONE_SENTINEL] : next);
+    } else {
+      const next = [...realSelected, v];
+      // All selected → normalize to "All" (empty array)
+      onChange(next.length === options.length ? [] : next);
+    }
   };
 
   return (
@@ -91,17 +115,27 @@ const MultiSelectDropdown = ({ label, options, selected, onChange, allLabel }: {
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
           <div className="absolute top-full mt-1 left-0 z-50 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[220px] max-h-[320px] overflow-y-auto">
-            <button
-              onClick={() => onChange([])}
-              className="w-full text-left px-3 py-1.5 text-[12px] flex items-center gap-2 hover:bg-muted/50 transition-colors text-muted-foreground border-b border-border/60"
-            >
-              <div className="w-3.5 h-3.5 rounded border border-border flex items-center justify-center">
-                {allSelected && <Check className="w-2.5 h-2.5 text-primary" />}
-              </div>
-              {allLabel}
-            </button>
+            <div className="flex items-center border-b border-border/60">
+              <button
+                onClick={() => onChange([])}
+                className={`flex-1 text-left px-3 py-1.5 text-[12px] flex items-center gap-2 hover:bg-muted/50 transition-colors ${allSelected ? "text-primary font-semibold" : "text-muted-foreground"}`}
+              >
+                <div className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${allSelected ? "bg-primary border-primary" : "border-border"}`}>
+                  {allSelected && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
+                </div>
+                {allLabel}
+              </button>
+              <button
+                onClick={() => onChange(["__none__"])}
+                className="px-3 py-1.5 text-[10px] font-medium text-muted-foreground hover:text-foreground hover:bg-muted/50 transition-colors uppercase tracking-wide border-l border-border/60"
+                title="Unselect all"
+              >
+                Clear
+              </button>
+            </div>
             {options.map(opt => {
-              const isSel = selected.includes(opt);
+              // Treat "all selected" (selected.length === 0) as visually all-checked
+              const isSel = allSelected || realSelected.includes(opt);
               return (
                 <button
                   key={opt}

@@ -213,12 +213,16 @@ export function useCobranding(selectedBrands?: string[], dateFrom?: Date, dateTo
     availableBrands.sort();
 
     // 4. Filter by selected brands (multi-select; empty array = all brands)
-    const selectedSet = selectedBrands && selectedBrands.length > 0
+    // Special sentinel: ["__none__"] means explicitly "no brand selected"
+    const isExplicitNone = selectedBrands && selectedBrands.length === 1 && selectedBrands[0] === "__none__";
+    const selectedSet = !isExplicitNone && selectedBrands && selectedBrands.length > 0
       ? new Set(selectedBrands.map(b => b.toUpperCase().trim()))
       : null;
-    const filteredBrands = selectedSet
-      ? brands.filter(b => selectedSet.has(b.brand))
-      : brands;
+    const filteredBrands = isExplicitNone
+      ? []
+      : selectedSet
+        ? brands.filter(b => selectedSet.has(b.brand))
+        : brands;
 
     // 5. Totals
     const totalPlan = filteredBrands.reduce((acc, b) => ({
@@ -249,18 +253,20 @@ export function useCobranding(selectedBrands?: string[], dateFrom?: Date, dateTo
 
     // 6. Daily trend (filtered by selected brands and date)
     const dailyMap: Record<string, { spend: number; impressions: number; clicks: number }> = {};
-    filteredAds.forEach(r => {
-      if (!r.date) return;
-      if (selectedSet) {
-        const key = (r.brand || "").toUpperCase().trim();
-        if (!selectedSet.has(key)) return;
-      }
-      const d = String(r.date);
-      if (!dailyMap[d]) dailyMap[d] = { spend: 0, impressions: 0, clicks: 0 };
-      dailyMap[d].spend += safe(r.spend);
-      dailyMap[d].impressions += safe(r.impressions);
-      dailyMap[d].clicks += safe(r.clicks);
-    });
+    if (!isExplicitNone) {
+      filteredAds.forEach(r => {
+        if (!r.date) return;
+        if (selectedSet) {
+          const key = (r.brand || "").toUpperCase().trim();
+          if (!selectedSet.has(key)) return;
+        }
+        const d = String(r.date);
+        if (!dailyMap[d]) dailyMap[d] = { spend: 0, impressions: 0, clicks: 0 };
+        dailyMap[d].spend += safe(r.spend);
+        dailyMap[d].impressions += safe(r.impressions);
+        dailyMap[d].clicks += safe(r.clicks);
+      });
+    }
 
     const dailyTrend: DailyRow[] = Object.entries(dailyMap)
       .map(([date, v]) => ({ date, spend: v.spend, impressions: v.impressions, clicks: v.clicks }))
