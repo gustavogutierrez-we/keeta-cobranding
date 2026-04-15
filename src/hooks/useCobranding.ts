@@ -28,6 +28,10 @@ export interface BrandRow {
     views100: number;
     cpm: number;
   };
+  /** Earliest date this brand's ads ran (from fct_co_branding_ads), or null if no real data */
+  startDate: string | null;
+  /** Latest date this brand's ads ran (from fct_co_branding_ads), or null if no real data */
+  endDate: string | null;
 }
 
 export interface DailyRow {
@@ -94,7 +98,7 @@ const fetchAds = async () => {
 };
 
 /* ── Hook ── */
-export function useCobranding(selectedBrand?: string | null, dateFrom?: Date, dateTo?: Date) {
+export function useCobranding(selectedBrands?: string[], dateFrom?: Date, dateTo?: Date) {
   const { data: planRows, isLoading: planLoading, error: planError } = useQuery({
     queryKey: ["fct_co_branding_media_plan2026"],
     queryFn: fetchPlan,
@@ -149,17 +153,22 @@ export function useCobranding(selectedBrand?: string | null, dateFrom?: Date, da
       planMap[key].views100 += safe(r.views_100pct);
     });
 
-    // 2. Aggregate real by brand (uppercase key)
-    const realMap: Record<string, { investment: number; impressions: number; clicks: number; views3s: number; views100: number; display: string }> = {};
+    // 2. Aggregate real by brand (uppercase key) + track date range
+    const realMap: Record<string, { investment: number; impressions: number; clicks: number; views3s: number; views100: number; display: string; minDate: string | null; maxDate: string | null }> = {};
     filteredAds.forEach(r => {
       const key = (r.brand || "").toUpperCase().trim();
       if (!key) return;
-      if (!realMap[key]) realMap[key] = { investment: 0, impressions: 0, clicks: 0, views3s: 0, views100: 0, display: r.brand };
+      if (!realMap[key]) realMap[key] = { investment: 0, impressions: 0, clicks: 0, views3s: 0, views100: 0, display: r.brand, minDate: null, maxDate: null };
       realMap[key].investment += safe(r.spend);
       realMap[key].impressions += safe(r.impressions);
       realMap[key].clicks += safe(r.clicks);
       realMap[key].views3s += safe(r.views_3s);
       realMap[key].views100 += safe(r.views_100pct);
+      if (r.date) {
+        const d = String(r.date);
+        if (!realMap[key].minDate || d < realMap[key].minDate!) realMap[key].minDate = d;
+        if (!realMap[key].maxDate || d > realMap[key].maxDate!) realMap[key].maxDate = d;
+      }
     });
 
     // 3. Merge brands
@@ -196,14 +205,19 @@ export function useCobranding(selectedBrand?: string | null, dateFrom?: Date, da
           views100: deliveryPct(planMetrics.views100, realMetrics.views100),
           cpm: deliveryPct(planMetrics.cpm, realMetrics.cpm),
         },
+        startDate: r?.minDate ?? null,
+        endDate: r?.maxDate ?? null,
       });
     });
 
     availableBrands.sort();
 
-    // 4. Filter by selected brand
-    const filteredBrands = selectedBrand
-      ? brands.filter(b => b.brandDisplay === selectedBrand)
+    // 4. Filter by selected brands (multi-select; empty array = all brands)
+    const selectedSet = selectedBrands && selectedBrands.length > 0
+      ? new Set(selectedBrands.map(b => b.toUpperCase().trim()))
+      : null;
+    const filteredBrands = selectedSet
+      ? brands.filter(b => selectedSet.has(b.brand))
       : brands;
 
     // 5. Totals
@@ -233,14 +247,13 @@ export function useCobranding(selectedBrand?: string | null, dateFrom?: Date, da
       ...calcDerived(totalReal.investment, totalReal.impressions, totalReal.clicks, totalReal.views3s, totalReal.views100),
     };
 
-    // 6. Daily trend (filtered by brand and date)
+    // 6. Daily trend (filtered by selected brands and date)
     const dailyMap: Record<string, { spend: number; impressions: number; clicks: number }> = {};
     filteredAds.forEach(r => {
       if (!r.date) return;
-      if (selectedBrand) {
+      if (selectedSet) {
         const key = (r.brand || "").toUpperCase().trim();
-        const selKey = selectedBrand.toUpperCase().trim();
-        if (key !== selKey) return;
+        if (!selectedSet.has(key)) return;
       }
       const d = String(r.date);
       if (!dailyMap[d]) dailyMap[d] = { spend: 0, impressions: 0, clicks: 0 };
@@ -270,7 +283,7 @@ export function useCobranding(selectedBrand?: string | null, dateFrom?: Date, da
       dailyTrend,
       availableBrands,
     };
-  }, [planRows, adsRows, selectedBrand, dateFrom, dateTo]);
+  }, [planRows, adsRows, selectedBrands, dateFrom, dateTo]);
 
   return { data, loading, error };
 }

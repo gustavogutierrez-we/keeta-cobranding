@@ -56,13 +56,26 @@ const deliveryBarColor = (pct: number) => {
   return "#ef4444";
 };
 
-/* ── Dropdown component (same as DigitalCampaigns) ── */
-const Dropdown = ({ label, options, selected, onChange }: {
-  label: string; options: { value: string; label: string }[];
-  selected: string; onChange: (v: string) => void;
+/* ── Multi-select dropdown ── */
+const MultiSelectDropdown = ({ label, options, selected, onChange, allLabel }: {
+  label: string;
+  options: string[];
+  selected: string[];
+  onChange: (vals: string[]) => void;
+  allLabel: string;
 }) => {
   const [open, setOpen] = useState(false);
-  const displayText = options.find(o => o.value === selected)?.label || label;
+  const allSelected = selected.length === 0 || selected.length === options.length;
+  const displayText = allSelected
+    ? allLabel
+    : selected.length === 1
+      ? selected[0]
+      : `${selected.length} selected`;
+
+  const toggle = (v: string) => {
+    if (selected.includes(v)) onChange(selected.filter(s => s !== v));
+    else onChange([...selected, v]);
+  };
 
   return (
     <div className="relative">
@@ -71,25 +84,37 @@ const Dropdown = ({ label, options, selected, onChange }: {
         className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[12px] font-medium bg-card border border-border hover:border-primary/50 transition-colors text-foreground"
       >
         <span className="text-muted-foreground mr-0.5">{label}:</span>
-        <span className="max-w-[180px] truncate">{displayText}</span>
+        <span className="max-w-[200px] truncate">{displayText}</span>
         <ChevronDown className="w-3 h-3 text-muted-foreground" />
       </button>
       {open && (
         <>
           <div className="fixed inset-0 z-40" onClick={() => setOpen(false)} />
-          <div className="absolute top-full mt-1 left-0 z-50 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[200px] max-h-[300px] overflow-y-auto">
-            {options.map(opt => (
-              <button
-                key={opt.value}
-                onClick={() => { onChange(opt.value); setOpen(false); }}
-                className={`w-full text-left px-3 py-1.5 text-[12px] flex items-center gap-2 hover:bg-muted/50 transition-colors ${
-                  selected === opt.value ? "text-primary font-semibold" : "text-foreground"
-                }`}
-              >
-                {selected === opt.value && <Check className="w-3 h-3" />}
-                {opt.label}
-              </button>
-            ))}
+          <div className="absolute top-full mt-1 left-0 z-50 bg-card border border-border rounded-lg shadow-xl py-1 min-w-[220px] max-h-[320px] overflow-y-auto">
+            <button
+              onClick={() => onChange([])}
+              className="w-full text-left px-3 py-1.5 text-[12px] flex items-center gap-2 hover:bg-muted/50 transition-colors text-muted-foreground border-b border-border/60"
+            >
+              <div className="w-3.5 h-3.5 rounded border border-border flex items-center justify-center">
+                {allSelected && <Check className="w-2.5 h-2.5 text-primary" />}
+              </div>
+              {allLabel}
+            </button>
+            {options.map(opt => {
+              const isSel = selected.includes(opt);
+              return (
+                <button
+                  key={opt}
+                  onClick={() => toggle(opt)}
+                  className={`w-full text-left px-3 py-1.5 text-[12px] flex items-center gap-2 hover:bg-muted/50 transition-colors ${isSel ? "text-primary font-semibold" : "text-foreground"}`}
+                >
+                  <div className={`w-3.5 h-3.5 rounded border flex items-center justify-center ${isSel ? "bg-primary border-primary" : "border-border"}`}>
+                    {isSel && <Check className="w-2.5 h-2.5 text-primary-foreground" />}
+                  </div>
+                  {opt}
+                </button>
+              );
+            })}
           </div>
         </>
       )}
@@ -118,16 +143,24 @@ const SortHeader = ({ label, sortKey, currentKey, dir, onSort }: {
 /* ── Main Component ── */
 const CoBranding = () => {
   const { t } = useLanguage();
-  const [selectedBrand, setSelectedBrand] = useState<string | null>(null);
+  const [selectedBrands, setSelectedBrands] = useState<string[]>([]);
   const [dateFrom, setDateFrom] = useState<Date | undefined>(undefined);
   const [dateTo, setDateTo] = useState<Date | undefined>(undefined);
-  const { data: d, loading, error } = useCobranding(selectedBrand, dateFrom, dateTo);
+  const { data: d, loading, error } = useCobranding(selectedBrands, dateFrom, dateTo);
+
+  // Format yyyy-mm-dd → dd/mm/yyyy
+  const fmtDate = (s: string | null) => {
+    if (!s) return "—";
+    const [y, m, day] = s.split("-");
+    return `${day}/${m}/${y}`;
+  };
 
   // Export table to CSV
   const exportCSV = () => {
-    const headers = ["Brand", "Invest Plan", "Invest Real", "Invest %Del", "Impr Plan", "Impr Real", "Impr %Del", "CPM Plan", "CPM Real", "Clicks Plan", "Clicks Real", "Views 3s Plan", "Views 3s Real"];
+    const headers = ["Brand", "Start Date", "End Date", "Invest Plan", "Invest Real", "Invest %Del", "Impr Plan", "Impr Real", "Impr %Del", "CPM Plan", "CPM Real", "Clicks Plan", "Clicks Real", "Views 3s Plan", "Views 3s Real"];
     const rows = sortedBrands.map(b => [
       b.brandDisplay,
+      fmtDate(b.startDate), fmtDate(b.endDate),
       b.plan.investment.toFixed(2), b.real.investment.toFixed(2), b.deliveryPct.investment.toFixed(1) + "%",
       Math.round(b.plan.impressions), Math.round(b.real.impressions), b.deliveryPct.impressions.toFixed(1) + "%",
       b.plan.cpm.toFixed(2), b.real.cpm.toFixed(2),
@@ -137,7 +170,7 @@ const CoBranding = () => {
     // Add totals row
     const { totals } = d;
     rows.push([
-      "TOTAL",
+      "TOTAL", "", "",
       totals.plan.investment.toFixed(2), totals.real.investment.toFixed(2), totals.deliveryPct.investment.toFixed(1) + "%",
       Math.round(totals.plan.impressions).toString(), Math.round(totals.real.impressions).toString(), totals.deliveryPct.impressions.toFixed(1) + "%",
       totals.plan.cpm.toFixed(2), totals.real.cpm.toFixed(2),
@@ -149,7 +182,7 @@ const CoBranding = () => {
     const url = URL.createObjectURL(blob);
     const a = document.createElement("a");
     a.href = url;
-    a.download = `co-branding-plan-vs-real${selectedBrand ? `-${selectedBrand}` : ""}.csv`;
+    a.download = `co-branding-plan-vs-real${selectedBrands.length === 1 ? `-${selectedBrands[0]}` : ""}.csv`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -166,15 +199,11 @@ const CoBranding = () => {
     else { setSortKey(key); setSortDir("desc"); }
   };
 
-  // Brand options
-  const brandOptions = useMemo(() => [
-    { value: "__all__", label: t("ui.all_brands") },
-    ...d.availableBrands.map(b => ({ value: b, label: b })),
-  ], [d.availableBrands]);
-
   // Sorted table data
   const sortedBrands = useMemo(() => {
-    const getValue = (b: BrandRow, key: string): number => {
+    const getValue = (b: BrandRow, key: string): number | string => {
+      if (key === "startDate") return b.startDate ?? "";
+      if (key === "endDate") return b.endDate ?? "";
       const [side, metric] = key.split("_");
       if (side === "plan") return (b.plan as any)[metric] ?? 0;
       if (side === "real") return (b.real as any)[metric] ?? 0;
@@ -184,6 +213,9 @@ const CoBranding = () => {
     return [...d.brands].sort((a, b) => {
       const av = getValue(a, sortKey);
       const bv = getValue(b, sortKey);
+      if (typeof av === "string" || typeof bv === "string") {
+        return sortDir === "asc" ? String(av).localeCompare(String(bv)) : String(bv).localeCompare(String(av));
+      }
       return sortDir === "asc" ? av - bv : bv - av;
     });
   }, [d.brands, sortKey, sortDir]);
@@ -241,11 +273,12 @@ const CoBranding = () => {
 
       {/* ── Filters ── */}
       <div className="flex items-center gap-3 flex-wrap">
-        <Dropdown
+        <MultiSelectDropdown
           label={t("ui.brand")}
-          options={brandOptions}
-          selected={selectedBrand || "__all__"}
-          onChange={v => setSelectedBrand(v === "__all__" ? null : v)}
+          options={d.availableBrands}
+          selected={selectedBrands}
+          onChange={setSelectedBrands}
+          allLabel={t("ui.all_brands")}
         />
         <div className="flex items-center gap-1.5">
           <CalendarIcon className="w-3.5 h-3.5 text-muted-foreground" />
@@ -324,6 +357,8 @@ const CoBranding = () => {
             <thead>
               <tr className="border-b border-border bg-muted/30">
                 <th className="px-3 py-2.5 text-left text-[10px] font-semibold text-muted-foreground uppercase tracking-wide">{t("ui.brand")}</th>
+                <SortHeader label={t("cb.start_date")} sortKey="startDate" currentKey={sortKey} dir={sortDir} onSort={handleSort} />
+                <SortHeader label={t("cb.end_date")} sortKey="endDate" currentKey={sortKey} dir={sortDir} onSort={handleSort} />
                 <SortHeader label={t("cb.invest_plan")} sortKey="plan_investment" currentKey={sortKey} dir={sortDir} onSort={handleSort} />
                 <SortHeader label={t("cb.invest_real")} sortKey="real_investment" currentKey={sortKey} dir={sortDir} onSort={handleSort} />
                 <SortHeader label={t("cb.pct_del")} sortKey="del_investment" currentKey={sortKey} dir={sortDir} onSort={handleSort} />
@@ -342,6 +377,8 @@ const CoBranding = () => {
               {sortedBrands.map((b, i) => (
                 <tr key={b.brand} className={`border-b border-border/50 ${i % 2 === 0 ? "" : "bg-muted/10"} hover:bg-muted/20 transition-colors`}>
                   <td className="px-3 py-2.5 font-medium text-foreground whitespace-nowrap">{b.brandDisplay}</td>
+                  <td className="px-2 py-2.5 text-center text-muted-foreground whitespace-nowrap">{fmtDate(b.startDate)}</td>
+                  <td className="px-2 py-2.5 text-center text-muted-foreground whitespace-nowrap">{fmtDate(b.endDate)}</td>
                   <td className="px-2 py-2.5 text-right text-muted-foreground">{fmtBRL(b.plan.investment)}</td>
                   <td className="px-2 py-2.5 text-right font-medium">{fmtBRL(b.real.investment)}</td>
                   <td className="px-2 py-2.5 text-center"><DeliveryBadge pct={b.deliveryPct.investment} /></td>
@@ -359,6 +396,8 @@ const CoBranding = () => {
               {/* Total row */}
               <tr className="border-t-2 border-border bg-muted/30 font-bold">
                 <td className="px-3 py-2.5 text-foreground">{t("ui.total")}</td>
+                <td className="px-2 py-2.5 text-center text-muted-foreground">—</td>
+                <td className="px-2 py-2.5 text-center text-muted-foreground">—</td>
                 <td className="px-2 py-2.5 text-right text-muted-foreground">{fmtBRL(totals.plan.investment)}</td>
                 <td className="px-2 py-2.5 text-right">{fmtBRL(totals.real.investment)}</td>
                 <td className="px-2 py-2.5 text-center"><DeliveryBadge pct={totals.deliveryPct.investment} /></td>

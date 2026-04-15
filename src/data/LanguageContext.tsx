@@ -35,6 +35,8 @@ const translations = {
   "cb.daily_trend": { pt: "Tendência Diária", en: "Daily Trend" },
   "cb.delivery_by_brand": { pt: "Delivery % de Impressões por Marca", en: "Impressions Delivery % by Brand" },
   "cb.target_100": { pt: "Meta 100%", en: "Target 100%" },
+  "cb.start_date": { pt: "Início", en: "Start Date" },
+  "cb.end_date": { pt: "Fim", en: "End Date" },
 } as const;
 
 export type TranslationKey = keyof typeof translations;
